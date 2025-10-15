@@ -3,10 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Döner POS Terminali (GitHub Pages İçin)</title>
+    <title>Döner POS Terminali (Dinamik Menü)</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS (Excel okuma kütüphanesi) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
         .grid-container {
@@ -42,6 +44,15 @@
             transform: translateY(-1px);
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
         }
+        /* Modal Stili */
+        #custom-modal {
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+        }
+        /* Gizli dosya seçici */
+        #excel-file-input {
+            display: none;
+        }
     </style>
 </head>
 <body class="antialiased">
@@ -50,7 +61,17 @@
         
         <!-- ÜRÜN VE KATEGORİ PANELİ (SOL) -->
         <div class="card flex flex-col">
-            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Menü ve Ürünler</h2>
+            
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h2 class="text-2xl font-bold text-gray-800">Menü ve Ürünler</h2>
+                <!-- Excel Yükleme Butonu -->
+                <div>
+                    <input type="file" id="excel-file-input" accept=".xlsx, .xls, .csv">
+                    <button onclick="document.getElementById('excel-file-input').click()" class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg text-sm transition duration-150">
+                        <i class="fas fa-file-excel mr-2"></i> Menü Yükle (.xlsx)
+                    </button>
+                </div>
+            </div>
             
             <!-- Kategori Butonları -->
             <div id="kategori-container" class="flex flex-wrap gap-3 mb-6 p-2 bg-gray-50 rounded-lg overflow-x-auto">
@@ -60,7 +81,9 @@
             <!-- Ürün Listesi -->
             <div id="urun-container" class="flex-grow grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pr-2">
                 <!-- Ürün kartları buraya JS ile eklenecek -->
-                <p id="no-products" class="text-gray-500 col-span-4 text-center hidden">Seçili kategoride ürün bulunmamaktadır.</p>
+                <p id="no-products" class="text-gray-500 col-span-4 text-center mt-8">
+                    Menü boş. Lütfen sağ üstteki "Menü Yükle (.xlsx)" butonunu kullanarak Excel dosyanızı yükleyin.
+                </p>
             </div>
         </div>
 
@@ -91,9 +114,22 @@
                 <button id="btn-odeme" onclick="odemeAl()" class="w-full py-3 bg-green-500 text-white font-bold rounded-lg shadow-lg hover:bg-green-600 transition duration-150">
                     <i class="fas fa-check-circle mr-2"></i> ÖDEME AL (YAZDIR)
                 </button>
-                <button id="btn-sepet-temizle" onclick="sepetiTemizle()" class="w-full py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition duration-150">
+                <button id="btn-sepet-temizle" onclick="sepetiTemizleOnayi()" class="w-full py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition duration-150">
                     <i class="fas fa-trash-alt mr-2"></i> Sepeti Temizle
                 </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Özel Modal/Bildirim Alanı -->
+    <div id="custom-modal" class="fixed inset-0 hidden items-center justify-center p-4">
+        <div id="modal-content" class="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 transform transition-all duration-300 scale-95 opacity-0">
+            <h3 id="modal-title" class="text-xl font-bold mb-4 text-gray-800">Bildirim</h3>
+            <div id="modal-body" class="text-gray-600 space-y-3 whitespace-pre-wrap">
+                <!-- Mesaj İçeriği Buraya Gelecek -->
+            </div>
+            <div id="modal-actions" class="mt-6 flex justify-end space-x-3">
+                <!-- Butonlar Buraya Gelecek -->
             </div>
         </div>
     </div>
@@ -101,23 +137,10 @@
     <!-- JavaScript Kodu -->
     <script>
         // --- Uygulama Verileri ---
-        const menuData = [
-            { id: 1, ad: "Tavuk Döner (Porsiyon)", kategori: "Döner", fiyat: 120.00 },
-            { id: 2, ad: "Et Döner (İskender)", kategori: "Döner", fiyat: 180.00 },
-            { id: 3, ad: "Tavuk Dürüm (Büyük)", kategori: "Döner", fiyat: 100.00 },
-            { id: 4, ad: "Et Dürüm (Lavaş)", kategori: "Döner", fiyat: 150.00 },
-            { id: 5, ad: "Patates Kızartması (Orta)", kategori: "Yan Ürünler", fiyat: 50.00 },
-            { id: 6, ad: "Sigara Böreği (Adet)", kategori: "Yan Ürünler", fiyat: 15.00 },
-            { id: 7, ad: "Ayran (Büyük)", kategori: "İçecekler", fiyat: 20.00 },
-            { id: 8, ad: "Kola (Kutu)", kategori: "İçecekler", fiyat: 25.00 },
-            { id: 9, ad: "Şalgam Suyu", kategori: "İçecekler", fiyat: 20.00 },
-            { id: 10, ad: "Su (Şişe)", kategori: "İçecekler", fiyat: 10.00 },
-            { id: 11, ad: "Sütlaç", kategori: "Tatlılar", fiyat: 40.00 },
-            { id: 12, ad: "Künefe", kategori: "Tatlılar", fiyat: 60.00 }
-        ];
-
+        // Menü verileri artık dosya yüklendiğinde buraya gelecek
+        let menuData = []; 
         let sepet = [];
-        let aktifKategori = 'Döner';
+        let aktifKategori = null;
 
         // --- DOM Elementleri ---
         const kategoriContainer = document.getElementById('kategori-container');
@@ -126,15 +149,36 @@
         const sepetBos = document.getElementById('sepet-bos');
         const araToplamEl = document.getElementById('ara-toplam');
         const genelToplamEl = document.getElementById('genel-toplam');
+        const noProducts = document.getElementById('no-products');
+
+        // Modal DOM Elementleri
+        const modal = document.getElementById('custom-modal');
+        const modalContent = document.getElementById('modal-content');
+        const modalTitle = document.getElementById('modal-title');
+        const modalBody = document.getElementById('modal-body');
+        const modalActions = document.getElementById('modal-actions');
+        const excelInput = document.getElementById('excel-file-input');
 
         // --- Başlangıç ve Veri Yükleme ---
         document.addEventListener('DOMContentLoaded', () => {
-            // Sepeti LocalStorage'dan yükle (cihazda kalıcı hale getirir)
+            // Sepeti LocalStorage'dan yükle
             const savedSepet = localStorage.getItem('donerPOS_sepet');
             if (savedSepet) {
                 sepet = JSON.parse(savedSepet);
             }
+
+            // Menü verisini LocalStorage'dan yükle
+            const savedMenu = localStorage.getItem('donerPOS_menu');
+            if (savedMenu) {
+                menuData = JSON.parse(savedMenu);
+                if (menuData.length > 0) {
+                    // İlk kategoriyi aktif yap
+                    aktifKategori = menuData[0].kategori;
+                }
+            }
             
+            excelInput.addEventListener('change', handleFile, false);
+
             kategorileriYukle();
             urunleriGoster(aktifKategori);
             sepetiGuncelle();
@@ -145,8 +189,125 @@
             localStorage.setItem('donerPOS_sepet', JSON.stringify(sepet));
         }
 
+        function menuyuLocalStorageKaydet() {
+            localStorage.setItem('donerPOS_menu', JSON.stringify(menuData));
+        }
+
+        // --- Excel Dosyası Okuma İşlemi ---
+
+        function handleFile(e) {
+            const files = e.target.files;
+            if (files.length === 0) return;
+            
+            const file = files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // İlk sayfayı oku
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // JSON'a dönüştür (Başlıklar: id, ad, kategori, fiyat)
+                    let json = XLSX.utils.sheet_to_json(worksheet, {
+                        header: ["id", "ad", "kategori", "fiyat"],
+                        range: 1 // İlk satırı (başlıkları) atla
+                    });
+
+                    // Veri tipini kontrol et ve formatla
+                    json = json.map((item, index) => {
+                        // Fiyatın sayı olduğundan emin ol
+                        let fiyat = parseFloat(item.fiyat);
+                        if (isNaN(fiyat)) fiyat = 0; // Hatalı fiyatı sıfır yap
+                        
+                        // ID'yi otomatik yeniden ata
+                        const id = index + 1;
+
+                        return {
+                            id: id,
+                            ad: String(item.ad || `Ürün ${id}`),
+                            kategori: String(item.kategori || 'Diğer'),
+                            fiyat: fiyat
+                        };
+                    }).filter(item => item.ad && item.kategori); // Geçersiz veriyi filtrele
+
+                    menuData = json;
+                    
+                    if (menuData.length > 0) {
+                        aktifKategori = menuData[0].kategori;
+                        menuyuLocalStorageKaydet();
+                        kategorileriYukle();
+                        urunleriGoster(aktifKategori);
+                        showAlert(`Menü başarıyla yüklendi! Toplam ${menuData.length} ürün bulundu.`);
+                    } else {
+                        showAlert("Hata: Yüklenen dosyada geçerli menü verisi bulunamadı. Başlık satırlarını (id, ad, kategori, fiyat) kontrol edin.");
+                    }
+
+                } catch (error) {
+                    console.error("Dosya okuma hatası:", error);
+                    showAlert("Hata: Dosya okunurken bir sorun oluştu. Dosyanın formatını (xlsx, csv) ve yapısını kontrol edin.");
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // --- Modal Fonksiyonları ---
+        function showModal(title, body, actionsHtml) {
+            modalTitle.textContent = title;
+            modalBody.innerHTML = body;
+            modalActions.innerHTML = actionsHtml;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            setTimeout(() => {
+                modalContent.classList.remove('scale-95', 'opacity-0');
+                modalContent.classList.add('scale-100', 'opacity-100');
+            }, 10); 
+        }
+
+        function hideModal() {
+            modalContent.classList.remove('scale-100', 'opacity-100');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function showAlert(message) {
+            const actions = `
+                <button onclick="hideModal()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition">
+                    Tamam
+                </button>
+            `;
+            showModal("Bildirim", message, actions);
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            const actions = `
+                <button onclick="hideModal();" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-4 rounded-lg transition">
+                    İptal
+                </button>
+                <button onclick="hideModal(); ${onConfirm}()" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg transition">
+                    Evet, Sil
+                </button>
+            `;
+            showModal(title, message, actions);
+        }
+
         // --- Kategori İşlemleri ---
         function kategorileriYukle() {
+            if (menuData.length === 0) {
+                 kategoriContainer.innerHTML = '';
+                 return;
+            }
+
             const kategoriler = [...new Set(menuData.map(urun => urun.kategori))];
             kategoriContainer.innerHTML = '';
             
@@ -156,7 +317,7 @@
                 btn.className = `btn-kategori px-4 py-2 text-sm font-semibold rounded-full shadow-sm transition-colors duration-150 ${kategori === aktifKategori ? 'btn-aktif' : 'bg-white text-gray-700 hover:bg-gray-100'}`;
                 btn.onclick = () => {
                     aktifKategori = kategori;
-                    kategorileriYukle(); // Buton stilini güncelle
+                    kategorileriYukle(); 
                     urunleriGoster(kategori);
                 };
                 kategoriContainer.appendChild(btn);
@@ -165,14 +326,21 @@
 
         // --- Ürün İşlemleri ---
         function urunleriGoster(kategori) {
+            if (menuData.length === 0) {
+                urunContainer.innerHTML = '';
+                noProducts.classList.remove('hidden');
+                return;
+            }
+
             const filtrelenmisUrunler = menuData.filter(urun => urun.kategori === kategori);
             urunContainer.innerHTML = '';
             
             if (filtrelenmisUrunler.length === 0) {
-                document.getElementById('no-products').classList.remove('hidden');
+                noProducts.classList.remove('hidden');
+                noProducts.textContent = `"${kategori}" kategorisinde ürün bulunmamaktadır.`;
                 return;
             }
-            document.getElementById('no-products').classList.add('hidden');
+            noProducts.classList.add('hidden');
 
             filtrelenmisUrunler.forEach(urun => {
                 const urunKart = document.createElement('div');
@@ -187,7 +355,10 @@
         }
 
         function urunEkle(urunId) {
+            // Sepete eklerken menü verisini kullan
             const urun = menuData.find(item => item.id === urunId);
+            if (!urun) return; // Ürün menüde yoksa ekleme
+
             const sepetItem = sepet.find(item => item.id === urunId);
 
             if (sepetItem) {
@@ -233,7 +404,7 @@
                 });
             }
 
-            const genelToplam = araToplam; // Şimdilik KDV/İndirim yok
+            const genelToplam = araToplam; 
             araToplamEl.textContent = `${araToplam.toFixed(2)} TL`;
             genelToplamEl.textContent = `${genelToplam.toFixed(2)} TL`;
             
@@ -252,36 +423,43 @@
                 if (sepet[itemIndex].adet > 1) {
                     sepet[itemIndex].adet--;
                 } else {
-                    // Adet 1 ise, ürünü sepetten çıkar
                     sepet.splice(itemIndex, 1);
                 }
             }
             sepetiGuncelle();
         }
+        
+        function sepetiTemizleOnayi() {
+            if (sepet.length === 0) return;
+            showConfirm(
+                "Sepeti Temizle",
+                "Mevcut sepeti ve tüm ürünleri silmek istediğinizden emin misiniz?",
+                "sepetiTemizle" 
+            );
+        }
 
         function sepetiTemizle() {
-            if (sepet.length === 0) return;
-            if (confirm("Sepeti temizlemek istediğinizden emin misiniz?")) {
-                sepet = [];
-                sepetiGuncelle();
-            }
+            sepet = [];
+            sepetiGuncelle();
+            showAlert("Sepet başarıyla temizlendi.");
         }
 
         function odemeAl() {
             if (sepet.length === 0) {
-                alert("Ödeme almak için sepette ürün olmalıdır!");
+                showAlert("Ödeme almak için sepette ürün olmalıdır!");
                 return;
             }
 
             const toplam = genelToplamEl.textContent;
             
-            // Simülasyon: Yazıcı çıktısı ve temizleme
-            const makbuz = sepet.map(item => `${item.ad} (${item.fiyat} TL) x ${item.adet} = ${(item.fiyat * item.adet).toFixed(2)} TL`).join('\n');
-            const mesaj = `--- YENİ SİPARİŞ ALINDI ---\n\n${makbuz}\n\nGenel Toplam: ${toplam}\n\nTeşekkür ederiz!`;
+            const makbuz = sepet.map(item => 
+                `${item.ad} (${item.fiyat.toFixed(2)} TL) x ${item.adet} = ${(item.fiyat * item.adet).toFixed(2)} TL`
+            ).join('\n');
+            
+            const mesaj = `--- YENİ SİPARİŞ MAKBUZU ---\n\n${makbuz}\n\nGenel Toplam: ${toplam}\n\n---------------------------\nTeşekkür ederiz!`;
 
-            alert(mesaj); // Gerçek Yazıcı yerine basit bir bildirim
+            showAlert(mesaj); 
 
-            // Yazdırma işlemi simüle edildikten sonra sepeti temizle
             sepet = [];
             sepetiGuncelle();
         }
