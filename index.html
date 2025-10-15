@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Döner POS Terminali (GitHub Pages İçin)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f7f9fb; }
+        .grid-container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            max-width: 1400px;
+            margin: 1.5rem auto;
+            min-height: 90vh;
+        }
+        @media (max-width: 1024px) {
+            .grid-container {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+                margin: 1rem;
+            }
+        }
+        .card {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+        }
+        .btn-kategori {
+            transition: all 0.2s;
+        }
+        .btn-aktif {
+            background-color: #ef4444;
+            color: white;
+            box-shadow: 0 4px 15px -5px rgba(239, 68, 68, 0.7);
+        }
+        .btn-urun:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="grid-container">
+        
+        <!-- ÜRÜN VE KATEGORİ PANELİ (SOL) -->
+        <div class="card flex flex-col">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Menü ve Ürünler</h2>
+            
+            <!-- Kategori Butonları -->
+            <div id="kategori-container" class="flex flex-wrap gap-3 mb-6 p-2 bg-gray-50 rounded-lg overflow-x-auto">
+                <!-- Kategori butonları buraya JS ile eklenecek -->
+            </div>
+
+            <!-- Ürün Listesi -->
+            <div id="urun-container" class="flex-grow grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pr-2">
+                <!-- Ürün kartları buraya JS ile eklenecek -->
+                <p id="no-products" class="text-gray-500 col-span-4 text-center hidden">Seçili kategoride ürün bulunmamaktadır.</p>
+            </div>
+        </div>
+
+        <!-- SİPARİŞ PANELİ (SAĞ) -->
+        <div class="card flex flex-col">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Mevcut Sipariş</h2>
+
+            <!-- Sipariş Listesi -->
+            <div id="sepet-listesi" class="flex-grow overflow-y-auto space-y-3 pb-4 border-b mb-4">
+                <p id="sepet-bos" class="text-gray-500 text-center mt-8">Sepetiniz boş.</p>
+                <!-- Ürünler buraya JS ile eklenecek -->
+            </div>
+
+            <!-- Toplam Alanı -->
+            <div class="space-y-3 text-lg font-semibold mb-6">
+                <div class="flex justify-between">
+                    <span>Ara Toplam:</span>
+                    <span id="ara-toplam">0.00 TL</span>
+                </div>
+                <div class="flex justify-between text-2xl font-extrabold text-red-600">
+                    <span>GENEL TOPLAM:</span>
+                    <span id="genel-toplam">0.00 TL</span>
+                </div>
+            </div>
+
+            <!-- İşlem Butonları -->
+            <div class="space-y-3">
+                <button id="btn-odeme" onclick="odemeAl()" class="w-full py-3 bg-green-500 text-white font-bold rounded-lg shadow-lg hover:bg-green-600 transition duration-150">
+                    <i class="fas fa-check-circle mr-2"></i> ÖDEME AL (YAZDIR)
+                </button>
+                <button id="btn-sepet-temizle" onclick="sepetiTemizle()" class="w-full py-2 bg-red-500 text-white font-semibold rounded-lg hover:bg-red-600 transition duration-150">
+                    <i class="fas fa-trash-alt mr-2"></i> Sepeti Temizle
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Kodu -->
+    <script>
+        // --- Uygulama Verileri ---
+        const menuData = [
+            { id: 1, ad: "Tavuk Döner (Porsiyon)", kategori: "Döner", fiyat: 120.00 },
+            { id: 2, ad: "Et Döner (İskender)", kategori: "Döner", fiyat: 180.00 },
+            { id: 3, ad: "Tavuk Dürüm (Büyük)", kategori: "Döner", fiyat: 100.00 },
+            { id: 4, ad: "Et Dürüm (Lavaş)", kategori: "Döner", fiyat: 150.00 },
+            { id: 5, ad: "Patates Kızartması (Orta)", kategori: "Yan Ürünler", fiyat: 50.00 },
+            { id: 6, ad: "Sigara Böreği (Adet)", kategori: "Yan Ürünler", fiyat: 15.00 },
+            { id: 7, ad: "Ayran (Büyük)", kategori: "İçecekler", fiyat: 20.00 },
+            { id: 8, ad: "Kola (Kutu)", kategori: "İçecekler", fiyat: 25.00 },
+            { id: 9, ad: "Şalgam Suyu", kategori: "İçecekler", fiyat: 20.00 },
+            { id: 10, ad: "Su (Şişe)", kategori: "İçecekler", fiyat: 10.00 },
+            { id: 11, ad: "Sütlaç", kategori: "Tatlılar", fiyat: 40.00 },
+            { id: 12, ad: "Künefe", kategori: "Tatlılar", fiyat: 60.00 }
+        ];
+
+        let sepet = [];
+        let aktifKategori = 'Döner';
+
+        // --- DOM Elementleri ---
+        const kategoriContainer = document.getElementById('kategori-container');
+        const urunContainer = document.getElementById('urun-container');
+        const sepetListesi = document.getElementById('sepet-listesi');
+        const sepetBos = document.getElementById('sepet-bos');
+        const araToplamEl = document.getElementById('ara-toplam');
+        const genelToplamEl = document.getElementById('genel-toplam');
+
+        // --- Başlangıç ve Veri Yükleme ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Sepeti LocalStorage'dan yükle (cihazda kalıcı hale getirir)
+            const savedSepet = localStorage.getItem('donerPOS_sepet');
+            if (savedSepet) {
+                sepet = JSON.parse(savedSepet);
+            }
+            
+            kategorileriYukle();
+            urunleriGoster(aktifKategori);
+            sepetiGuncelle();
+        });
+
+        // --- Veri Kaydetme ---
+        function sepetiLocalStorageKaydet() {
+            localStorage.setItem('donerPOS_sepet', JSON.stringify(sepet));
+        }
+
+        // --- Kategori İşlemleri ---
+        function kategorileriYukle() {
+            const kategoriler = [...new Set(menuData.map(urun => urun.kategori))];
+            kategoriContainer.innerHTML = '';
+            
+            kategoriler.forEach(kategori => {
+                const btn = document.createElement('button');
+                btn.textContent = kategori;
+                btn.className = `btn-kategori px-4 py-2 text-sm font-semibold rounded-full shadow-sm transition-colors duration-150 ${kategori === aktifKategori ? 'btn-aktif' : 'bg-white text-gray-700 hover:bg-gray-100'}`;
+                btn.onclick = () => {
+                    aktifKategori = kategori;
+                    kategorileriYukle(); // Buton stilini güncelle
+                    urunleriGoster(kategori);
+                };
+                kategoriContainer.appendChild(btn);
+            });
+        }
+
+        // --- Ürün İşlemleri ---
+        function urunleriGoster(kategori) {
+            const filtrelenmisUrunler = menuData.filter(urun => urun.kategori === kategori);
+            urunContainer.innerHTML = '';
+            
+            if (filtrelenmisUrunler.length === 0) {
+                document.getElementById('no-products').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('no-products').classList.add('hidden');
+
+            filtrelenmisUrunler.forEach(urun => {
+                const urunKart = document.createElement('div');
+                urunKart.className = 'btn-urun cursor-pointer bg-white border border-gray-200 p-3 rounded-lg text-center transition-all duration-150 shadow-md';
+                urunKart.onclick = () => urunEkle(urun.id);
+                urunKart.innerHTML = `
+                    <p class="font-bold text-gray-800 text-sm md:text-md">${urun.ad}</p>
+                    <p class="text-red-500 font-extrabold text-lg">${urun.fiyat.toFixed(2)} TL</p>
+                `;
+                urunContainer.appendChild(urunKart);
+            });
+        }
+
+        function urunEkle(urunId) {
+            const urun = menuData.find(item => item.id === urunId);
+            const sepetItem = sepet.find(item => item.id === urunId);
+
+            if (sepetItem) {
+                sepetItem.adet++;
+            } else {
+                sepet.push({ ...urun, adet: 1 });
+            }
+            sepetiGuncelle();
+        }
+
+        // --- Sepet İşlemleri ---
+        function sepetiGuncelle() {
+            sepetListesi.innerHTML = '';
+            let araToplam = 0;
+            
+            if (sepet.length === 0) {
+                sepetBos.classList.remove('hidden');
+            } else {
+                sepetBos.classList.add('hidden');
+                
+                sepet.forEach(item => {
+                    const toplamFiyat = item.fiyat * item.adet;
+                    araToplam += toplamFiyat;
+
+                    const listItem = document.createElement('div');
+                    listItem.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg';
+                    listItem.innerHTML = `
+                        <div class="flex-grow">
+                            <p class="font-semibold text-gray-800">${item.ad}</p>
+                            <p class="text-sm text-gray-500">${item.adet} x ${item.fiyat.toFixed(2)} TL</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="font-bold text-red-600 w-20 text-right">${toplamFiyat.toFixed(2)} TL</span>
+                            <button onclick="adetAzalt(${item.id})" class="text-red-400 hover:text-red-600 transition-colors">
+                                <i class="fas fa-minus-circle"></i>
+                            </button>
+                            <button onclick="adetArttir(${item.id})" class="text-green-400 hover:text-green-600 transition-colors">
+                                <i class="fas fa-plus-circle"></i>
+                            </button>
+                        </div>
+                    `;
+                    sepetListesi.appendChild(listItem);
+                });
+            }
+
+            const genelToplam = araToplam; // Şimdilik KDV/İndirim yok
+            araToplamEl.textContent = `${araToplam.toFixed(2)} TL`;
+            genelToplamEl.textContent = `${genelToplam.toFixed(2)} TL`;
+            
+            sepetiLocalStorageKaydet();
+        }
+        
+        function adetArttir(urunId) {
+            const item = sepet.find(i => i.id === urunId);
+            if (item) item.adet++;
+            sepetiGuncelle();
+        }
+
+        function adetAzalt(urunId) {
+            const itemIndex = sepet.findIndex(i => i.id === urunId);
+            if (itemIndex > -1) {
+                if (sepet[itemIndex].adet > 1) {
+                    sepet[itemIndex].adet--;
+                } else {
+                    // Adet 1 ise, ürünü sepetten çıkar
+                    sepet.splice(itemIndex, 1);
+                }
+            }
+            sepetiGuncelle();
+        }
+
+        function sepetiTemizle() {
+            if (sepet.length === 0) return;
+            if (confirm("Sepeti temizlemek istediğinizden emin misiniz?")) {
+                sepet = [];
+                sepetiGuncelle();
+            }
+        }
+
+        function odemeAl() {
+            if (sepet.length === 0) {
+                alert("Ödeme almak için sepette ürün olmalıdır!");
+                return;
+            }
+
+            const toplam = genelToplamEl.textContent;
+            
+            // Simülasyon: Yazıcı çıktısı ve temizleme
+            const makbuz = sepet.map(item => `${item.ad} (${item.fiyat} TL) x ${item.adet} = ${(item.fiyat * item.adet).toFixed(2)} TL`).join('\n');
+            const mesaj = `--- YENİ SİPARİŞ ALINDI ---\n\n${makbuz}\n\nGenel Toplam: ${toplam}\n\nTeşekkür ederiz!`;
+
+            alert(mesaj); // Gerçek Yazıcı yerine basit bir bildirim
+
+            // Yazdırma işlemi simüle edildikten sonra sepeti temizle
+            sepet = [];
+            sepetiGuncelle();
+        }
+
+        // Font Awesome ikonlarını yükle (UI için)
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css';
+        document.head.appendChild(link);
+    </script>
+</body>
+</html>
